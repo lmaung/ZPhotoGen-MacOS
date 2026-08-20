@@ -155,8 +155,8 @@ public actor GenerationEngine {
             settings.negativePrompt.withCStringPointer { negative in
                 params.prompt = prompt
                 params.negative_prompt = negative
-                params.width = Int32(settings.width)
-                params.height = Int32(settings.height)
+                params.width = Int32(settings.size.width)
+                params.height = Int32(settings.size.height)
                 params.seed = seed
                 params.batch_count = 1
                 params.sample_params.sample_steps = Int32(settings.steps)

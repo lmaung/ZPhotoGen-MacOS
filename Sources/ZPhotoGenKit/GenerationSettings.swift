@@ -8,8 +8,8 @@ import Foundation
 public struct GenerationSettings: Sendable, Equatable {
     public var prompt: String
     public var negativePrompt: String
-    public var width: Int
-    public var height: Int
+    /// Snapped to valid dimensions on assignment; see `ImageSize`.
+    public var size: ImageSize
     public var steps: Int
     public var cfgScale: Float
     /// A negative seed asks the engine to choose one randomly.
@@ -20,8 +20,7 @@ public struct GenerationSettings: Sendable, Equatable {
     public init(
         prompt: String,
         negativePrompt: String = "",
-        width: Int = 1024,
-        height: Int = 1024,
+        size: ImageSize = ImageSize(width: 1024, height: 1024),
         steps: Int = 9,
         cfgScale: Float = 1.0,
         seed: Int64 = -1,
@@ -29,8 +28,7 @@ public struct GenerationSettings: Sendable, Equatable {
     ) {
         self.prompt = prompt
         self.negativePrompt = negativePrompt
-        self.width = width
-        self.height = height
+        self.size = size
         self.steps = steps
         self.cfgScale = cfgScale
         self.seed = seed

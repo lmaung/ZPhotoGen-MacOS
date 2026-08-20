@@ -141,23 +141,14 @@ private struct PromptSection: View {
 private struct SettingsSection: View {
     @ObservedObject var model: GenerationModel
 
-    private let sizes = [512, 640, 768, 1024, 1280]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Settings")
+            SectionHeader("Size")
+            SizeControls(model: model)
 
-            HStack {
-                Text("Size").font(.callout)
-                Spacer()
-                Picker("", selection: $model.dimension) {
-                    ForEach(sizes, id: \.self) { size in
-                        Text("\(size)×\(size)").tag(size)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 130)
-            }
+            Divider().padding(.vertical, 2)
+
+            SectionHeader("Sampling")
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
@@ -181,6 +172,101 @@ private struct SettingsSection: View {
                     .disabled(!model.lockSeed)
             }
         }
+    }
+}
+
+private struct SizeControls: View {
+    @ObservedObject var model: GenerationModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Preset", selection: presetBinding) {
+                Text("Custom").tag(nil as SizePreset?)
+                Divider()
+                ForEach(SizePreset.all) { preset in
+                    Text(preset.name).tag(preset as SizePreset?)
+                }
+            }
+            .labelsHidden()
+
+            HStack(spacing: 8) {
+                DimensionField(label: "W", value: $model.width)
+                Text("×").foregroundStyle(.secondary)
+                DimensionField(label: "H", value: $model.height)
+                Button {
+                    model.swapOrientation()
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right")
+                }
+                .help("Swap width and height")
+                .disabled(model.state.isBusy)
+            }
+
+            if let note = model.matchingPreset?.note {
+                Label(note, systemImage: "info.circle")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            CostHint(model: model)
+        }
+    }
+
+    private var presetBinding: Binding<SizePreset?> {
+        Binding(
+            get: { model.matchingPreset },
+            set: { if let preset = $0 { model.apply(preset) } }
+        )
+    }
+}
+
+/// A width or height field.
+///
+/// Deliberately free of local view state: `@State` and `@FocusState` are
+/// macro-backed and `SwiftUIMacros` ships only with Xcode. `TextField(value:
+/// format:)` parses on commit without needing a shadow string, and the stepper
+/// moves in alignment-sized increments so it always lands on a legal value.
+private struct DimensionField: View {
+    let label: String
+    @Binding var value: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField("", value: $value, format: .number)
+                .textFieldStyle(.roundedBorder)
+                .font(.callout.monospacedDigit())
+                .frame(width: 66)
+                .onSubmit { value = ImageSize.align(value) }
+            Stepper("") {
+                value = ImageSize.align(value + ImageSize.alignment)
+            } onDecrement: {
+                value = ImageSize.align(value - ImageSize.alignment)
+            }
+            .labelsHidden()
+        }
+    }
+}
+
+/// Generation cost scales with pixel count, and the measured baseline is
+/// 1024x1024. Showing the multiplier is cheaper than letting someone discover
+/// it by waiting several minutes.
+private struct CostHint: View {
+    @ObservedObject var model: GenerationModel
+
+    var body: some View {
+        let cost = model.relativeCost
+        HStack(spacing: 4) {
+            Image(systemName: cost > 2 ? "exclamationmark.triangle" : "clock")
+                .font(.caption2)
+            Text(String(format: "%.1f MP · roughly %.1f× the work of 1024×1024",
+                        model.size.megapixels, cost))
+                .font(.caption2)
+        }
+        .foregroundStyle(cost > 2 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
     }
 }
 

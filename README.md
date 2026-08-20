@@ -147,6 +147,28 @@ and why the app should surface library logs in a diagnostics view.
 - App sandbox file access via security-scoped bookmarks.
 - Performance on 32 GB M1/M2 hardware, which is unavailable here.
 
+## Output sizes
+
+Width and height are independent, from 256 to 1920, snapping to multiples of 8 —
+the VAE downscale factor. Presets cover 768/1024/1280 square, 720p, 1080p, their
+portrait forms, and 1920×816 widescreen.
+
+**1080p is genuine 1920×1080**, not a rounded approximation. The transformer's
+patch size of 2 on top of the VAE's 8 suggests 16-pixel alignment, but the
+runtime was measured rather than trusted: 1920×1080 renders exactly, with no
+edge artifacts.
+
+Cost scales with pixel count, measured on an M5 Max at 9 steps:
+
+| Size | Time |
+|---|---|
+| 1024×1024 | ~45 s |
+| 1920×1088 | 107.5 s |
+| 1920×1080 | 123.1 s |
+
+Roughly 2.5× the work for 2× the pixels, which is why the app shows a megapixel
+count and a cost multiplier next to the size controls.
+
 ## Relationship to zImage-Turbo-QuickStart
 
 [zImage-Turbo-QuickStart](https://github.com/amaung-us/zImage-Turbo-QuickStart)

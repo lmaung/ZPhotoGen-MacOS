@@ -48,14 +48,30 @@ func parseArguments() -> Options {
             args.removeFirst()
             return v
         }
+        // Silently defaulting on malformed input hides typos and, worse, makes
+        // a run look successful at the wrong size.
+        func intValue(_ flag: String) -> Int {
+            let raw = value()
+            guard let parsed = Int(raw) else {
+                FileHandle.standardError.write(Data("\(flag) expects a whole number, got '\(raw)'\n".utf8))
+                exit(2)
+            }
+            return parsed
+        }
         switch flag {
         case "--models": models = URL(fileURLWithPath: value())
         case "--prompt": prompt = value()
         case "--out": output = URL(fileURLWithPath: value())
-        case "--steps": steps = Int(value()) ?? 9
-        case "--width": width = Int(value()) ?? 1024
-        case "--height": height = Int(value()) ?? 1024
-        case "--seed": seed = Int64(value()) ?? -1
+        case "--steps": steps = intValue("--steps")
+        case "--width": width = intValue("--width")
+        case "--height": height = intValue("--height")
+        case "--seed":
+            let raw = value()
+            guard let parsed = Int64(raw) else {
+                FileHandle.standardError.write(Data("--seed expects a whole number, got '\(raw)'\n".utf8))
+                exit(2)
+            }
+            seed = parsed
         case "--verbose": verbose = true
         case "-h", "--help": usage()
         default:
@@ -107,10 +123,16 @@ do {
     try await engine.load()
     print(String(format: "loaded in %.1fs", Date().timeIntervalSince(loadStart)))
 
+    let requested = ImageSize(width: options.width, height: options.height)
+    if requested.width != options.width || requested.height != options.height {
+        print("size \(options.width)x\(options.height) snapped to "
+              + "\(requested.width)x\(requested.height) "
+              + "(dimensions must be multiples of \(ImageSize.alignment))")
+    }
+
     let settings = GenerationSettings(
         prompt: options.prompt,
-        width: options.width,
-        height: options.height,
+        size: requested,
         steps: options.steps,
         seed: options.seed
     )

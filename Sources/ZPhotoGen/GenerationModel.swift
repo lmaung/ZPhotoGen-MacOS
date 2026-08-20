@@ -40,7 +40,8 @@ final class GenerationModel: ObservableObject {
     // Generation settings
     @Published var prompt: String = ""
     @Published var steps: Double = 9
-    @Published var dimension: Int = 1024
+    @Published var width: Int = 1024
+    @Published var height: Int = 1024
     @Published var seedText: String = ""
     @Published var lockSeed: Bool = false
 
@@ -108,10 +109,14 @@ final class GenerationModel: ObservableObject {
         guard let engine, state.canGenerate else { return }
 
         let seed = Int64(seedText.trimmingCharacters(in: .whitespaces)) ?? -1
+        // Snap before generating so the UI shows what will actually be made.
+        let size = ImageSize(width: width, height: height)
+        width = size.width
+        height = size.height
+
         let settings = GenerationSettings(
             prompt: prompt,
-            width: dimension,
-            height: dimension,
+            size: size,
             steps: Int(steps),
             seed: lockSeed ? seed : -1
         )
@@ -145,6 +150,34 @@ final class GenerationModel: ObservableObject {
 
     func cancel() {
         engine?.cancel()
+    }
+
+    // MARK: - Size
+
+    var size: ImageSize { ImageSize(width: width, height: height) }
+
+    /// True when the typed values will be adjusted before use.
+    var sizeWillSnap: Bool {
+        !ImageSize.isAligned(width) || !ImageSize.isAligned(height)
+            || width != size.width || height != size.height
+    }
+
+    var matchingPreset: SizePreset? { SizePreset.matching(size) }
+
+    func apply(_ preset: SizePreset) {
+        width = preset.size.width
+        height = preset.size.height
+    }
+
+    func swapOrientation() {
+        let w = width
+        width = height
+        height = w
+    }
+
+    /// Rough cost signal relative to the 1024x1024 baseline that was measured.
+    var relativeCost: Double {
+        size.megapixels / (1024.0 * 1024.0 / 1_000_000)
     }
 
     // MARK: - Saving
