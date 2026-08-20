@@ -1,0 +1,133 @@
+# ZPhotoGen for macOS
+
+A native macOS app for generating images locally on Apple Silicon GPUs using
+[Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo).
+
+ZPhotoGen is a Swift application that links
+[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) as a
+library and runs inference through its Metal backend. There is no Python, no
+virtual environment, and no setup script. You install the app, point it at a
+folder of models, and generate.
+
+## Status
+
+Early development. No application code yet — but the runtime is validated. On an
+M5 Max, `stable-diffusion.cpp` built native arm64 with Metal generates a correct
+1024x1024 Z-Image-Turbo image in **44.9 s** at 9 steps with a **11.18 GB** peak
+memory footprint, using the Q8_0 diffusion model and the Q4_K_M Qwen3-4B encoder.
+
+## Requirements
+
+- Apple Silicon Mac with **32 GB or more** of unified memory.
+- macOS 14 or later.
+
+Machines below 32 GB are out of scope. There is no way around this: the usual
+memory mitigation, CPU offload, does not work on Apple Silicon — see
+[Validation](#validation).
+
+## How models work
+
+ZPhotoGen ships no weights. You download them once and point the app at the
+folder that contains them.
+
+Z-Image-Turbo needs three separate artifacts:
+
+| Component | What it is | Approximate size |
+|---|---|---|
+| Diffusion model | Z-Image-Turbo transformer, quantized to GGUF | 2.6 GB (Q2_K) – 6.6 GB (Q8_0) |
+| Text encoder | Qwen3-4B-Instruct, quantized to GGUF | ~2.5 GB |
+| VAE | Autoencoder, `ae.safetensors` | small |
+
+Budget roughly 6-9 GB total depending on the quantization you pick.
+
+### The folder contract is ours, not the library's
+
+`stable-diffusion.cpp` accepts explicit file paths, not a directory:
+
+```
+--diffusion-model <transformer.gguf>
+--llm <qwen3.gguf>
+--vae <ae.safetensors>
+```
+
+Folder selection is therefore a ZPhotoGen responsibility. The app scans the
+directory the user chooses, classifies each of the three components, validates
+that the set is complete and mutually compatible, and passes the resolved paths
+to the library. When something is missing or ambiguous, the app says which
+component and why. The upstream
+[server example](https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/README.md)
+demonstrates the same three-component model.
+
+### Where to get them
+
+Use the official `stable-diffusion.cpp` quantizations:
+
+- **[leejet/Z-Image-Turbo-GGUF](https://huggingface.co/leejet/Z-Image-Turbo-GGUF)** — the supported default.
+
+Other sources, and what they are:
+
+- [wbruna/Z-Image-Turbo-sdcpp-GGUF](https://huggingface.co/wbruna/Z-Image-Turbo-sdcpp-GGUF)
+  — the card describes these as "legacy, experimental quants" and points to
+  leejet for the official set. Treat as legacy compatibility material only.
+- [jayn7](https://huggingface.co/jayn7/Z-Image-Turbo-GGUF) and
+  [unsloth](https://huggingface.co/unsloth/Z-Image-Turbo-GGUF) — produced for the
+  ComfyUI-GGUF and Diffusers ecosystem through a different conversion path.
+  Compatibility with `stable-diffusion.cpp` is **unverified**. It is not claimed
+  to work and not claimed to fail; a shared `.gguf` extension proves nothing
+  either way. If support matters, it gets settled by an actual load and
+  generation test, not by assumption.
+
+## Validation
+
+The architecture rests on `stable-diffusion.cpp` running Z-Image correctly on
+Metal. Upstream added Z-Image on 2025-12-01, which is established enough to
+justify a prototype, but the project describes itself as actively developed with
+frequently changing APIs, and Metal-specific problems are known — including
+[issue #1367](https://github.com/leejet/stable-diffusion.cpp/issues/1367), where
+`--offload-to-cpu` does not take effect for Z-Image and generation exhausts
+memory on an M1 MacBook Air.
+
+### Confirmed 2026-08-19
+
+- Native arm64 release build with Metal — works, at sd.cpp HEAD `97d2990`.
+- Correct, prompt-faithful output at a known seed, matching the Diffusers
+  reference implementation's prompt and seed.
+- 44.9 s generate, 11.18 GB peak. Backend buffers: diffusion 6272 MB, text
+  encoder 3494 MB, VAE 95 MB.
+- The ungated Tongyi-MAI VAE works, so the gated FLUX.1-schnell VAE that upstream
+  documentation suggests is **not** required.
+
+### Do not use `--offload-to-cpu` on Apple Silicon
+
+Measured on the same machine, enabling it raised peak memory from **11.18 GB to
+17.12 GB** with no change in speed. The flag is not ignored — buffers do move
+from `VRAM` to `RAM` — but unified memory has no separate pool to evacuate, so
+offload merely duplicates residency.
+
+Upstream's "4GB VRAM" wiki guidance recommends this flag. That page is written
+for CUDA and its advice is actively harmful here. It also explains
+[issue #1367](https://github.com/leejet/stable-diffusion.cpp/issues/1367), where
+an M1 MacBook Air OOMs *with* offload enabled.
+
+### Still unproven
+
+- Direct library integration, not spawning the `sd` CLI as a subprocess.
+- Folder scanning with deterministic component selection.
+- Fully offline startup once models are installed.
+- Cancellation and repeated-generation stability.
+- App sandbox file access via security-scoped bookmarks.
+- Performance on 32 GB M1/M2 hardware, which is unavailable here.
+
+## Relationship to zImage-Turbo-QuickStart
+
+[zImage-Turbo-QuickStart](https://github.com/amaung-us/zImage-Turbo-QuickStart)
+is the Python reference implementation: setup scripts, a CLI, a local web UI,
+and an OpenAI-compatible API across macOS/MPS and NVIDIA/CUDA. It remains the
+place to go for server and cross-platform work.
+
+ZPhotoGen is a separate, narrower thing: one native Mac app, one GPU backend,
+no server. It shares the model family, not the code.
+
+## License
+
+TBD

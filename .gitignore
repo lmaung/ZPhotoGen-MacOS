@@ -1,0 +1,50 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+
+# Native build output
+vendor/**/build/
+*.a
+*.dylib
+*.o
+
+# Models — never commit weights. Users supply their own folder.
+*.gguf
+*.safetensors
+*.ckpt
+Models/
+models/
+
+# Generated images and runtime output
+Outputs/
+outputs/
+*.png
+*.jpg
+*.jpeg
+!Docs/**/*.png
+!Assets.xcassets/**/*.png
+
+# Secrets
+.env
+.env.*
+*.p12
+*.mobileprovision
+
+# Local agent state
+.claude/
