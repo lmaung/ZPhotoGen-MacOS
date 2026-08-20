@@ -26,6 +26,7 @@ let package = Package(
     platforms: [.macOS("26.0")],
     products: [
         .library(name: "ZPhotoGenKit", targets: ["ZPhotoGenKit"]),
+        .executable(name: "ZPhotoGen", targets: ["ZPhotoGen"]),
         .executable(name: "zphotogen-cli", targets: ["zphotogen-cli"]),
     ],
     targets: [
@@ -43,6 +44,8 @@ let package = Package(
                 .linkedLibrary("c++"),
             ]
         ),
+
+        .executableTarget(name: "ZPhotoGen", dependencies: ["ZPhotoGenKit"]),
 
         .executableTarget(name: "zphotogen-cli", dependencies: ["ZPhotoGenKit"]),
 
