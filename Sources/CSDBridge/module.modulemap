@@ -1,0 +1,4 @@
+module CSDBridge [system] {
+    header "shim.h"
+    export *
+}

@@ -19,7 +19,11 @@ memory footprint, using the Q8_0 diffusion model and the Q4_K_M Qwen3-4B encoder
 ## Requirements
 
 - Apple Silicon Mac with **32 GB or more** of unified memory.
-- macOS 14 or later.
+- **macOS 26 or later.** This is a performance requirement, not a whim: the
+  deployment target decides which Metal language version ggml compiles its
+  shaders against, and the tensor API — the hardware matmul path — needs Metal 4
+  from macOS 26. Building against an older target silently disables it and costs
+  about 1.8x. See [Validation](#validation).
 
 Machines below 32 GB are out of scope. There is no way around this: the usual
 memory mitigation, CPU offload, does not work on Apple Silicon — see
@@ -109,12 +113,37 @@ for CUDA and its advice is actively harmful here. It also explains
 [issue #1367](https://github.com/leejet/stable-diffusion.cpp/issues/1367), where
 an M1 MacBook Air OOMs *with* offload enabled.
 
+### Library integration is proven
+
+The Swift path via `ZPhotoGenKit` reproduces the sd-cli reference exactly at the
+same seed, driving the library directly rather than spawning a subprocess:
+
+| | sampling | total |
+|---|---|---|
+| `sd-cli` reference | 39.24 s | 43.83 s |
+| `ZPhotoGenKit` | 40.37 s | 45.53 s |
+
+Getting there surfaced a trap worth knowing about. With `platforms:
+[.macOS(.v14)]` the identical code sampled in 69.85 s. Context and generation
+parameters were byte-identical to the CLI's, and the same ggml backends were
+linked; the only difference was the Mach-O minimum OS version, 14.0 versus the
+CLI's 27.0. At the lower target ggml logs:
+
+```
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_init_from_source: error compiling source
+ggml_metal_device_init: - the tensor API is not supported in this environment - disabling
+```
+
+It then falls back silently. Nothing fails, nothing warns — generation is simply
+1.8x slower. The only signal is that log line, which is why `RuntimeLog` exists
+and why the app should surface library logs in a diagnostics view.
+
 ### Still unproven
 
-- Direct library integration, not spawning the `sd` CLI as a subprocess.
-- Folder scanning with deterministic component selection.
+- Cancellation under load: the API is wired but not yet exercised mid-generation.
+- Repeated-generation stability across many runs in one process.
 - Fully offline startup once models are installed.
-- Cancellation and repeated-generation stability.
 - App sandbox file access via security-scoped bookmarks.
 - Performance on 32 GB M1/M2 hardware, which is unavailable here.
 
@@ -131,3 +160,21 @@ no server. It shares the model family, not the code.
 ## License
 
 TBD
+
+## Building
+
+```bash
+git submodule update --init --recursive
+./Scripts/build-sdcpp.sh     # builds stable-diffusion.cpp with Metal
+swift build -c release
+./Scripts/test.sh            # see the script for why it is not plain `swift test`
+```
+
+Then generate:
+
+```bash
+.build/release/zphotogen-cli \
+  --models ~/Models/Z-Image-Turbo \
+  --prompt "a cinematic portrait at night" \
+  --seed 42 --out out.png --verbose
+```
