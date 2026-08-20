@@ -29,6 +29,15 @@ cp "$BIN" "$APP/Contents/MacOS/ZPhotoGen"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# The icon is optional: the bundle is valid without it and macOS falls back to
+# the generic application icon. Build Resources/ZPhotoGen.icns first with
+# Scripts/make-icon.sh.
+if [[ -f "$ROOT/Resources/ZPhotoGen.icns" ]]; then
+  cp "$ROOT/Resources/ZPhotoGen.icns" "$APP/Contents/Resources/ZPhotoGen.icns"
+else
+  echo "note: no Resources/ZPhotoGen.icns yet - using the generic app icon"
+fi
+
 # Ad-hoc signature. Not distribution signing, but without it macOS treats the
 # bundle with more suspicion than necessary on the build machine.
 codesign --force --sign - --timestamp=none "$APP" 2>/dev/null || \
