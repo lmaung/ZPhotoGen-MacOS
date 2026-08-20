@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Image Creator macOS app icon</title>
+  <desc id="desc">A luminous image frame with layered mountains and a generative sparkle on a deep blue-violet macOS-style icon.</desc>
+
+  <defs>
+    <linearGradient id="background" x1="116" y1="84" x2="892" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#182B68"/>
+      <stop offset="0.48" stop-color="#5137A8"/>
+      <stop offset="1" stop-color="#B434B7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(760 222) rotate(132) scale(510)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#65E9FF" stop-opacity="0.72"/>
+      <stop offset="0.55" stop-color="#8275FF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#8275FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="frame" x1="268" y1="244" x2="746" y2="790" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.44" stop-color="#D9F8FF"/>
+      <stop offset="1" stop-color="#B6B4FF"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="320" y1="330" x2="690" y2="690" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#70E9FF"/>
+      <stop offset="0.48" stop-color="#5B86F7"/>
+      <stop offset="1" stop-color="#7860D8"/>
+    </linearGradient>
+    <linearGradient id="mountainBack" x1="337" y1="510" x2="672" y2="714" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A9F4FF"/>
+      <stop offset="1" stop-color="#7069DF"/>
+    </linearGradient>
+    <linearGradient id="mountainFront" x1="332" y1="544" x2="707" y2="735" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#283C8F"/>
+      <stop offset="1" stop-color="#5F2D99"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="645" y1="198" x2="811" y2="386" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="0.48" stop-color="#BDF8FF"/>
+      <stop offset="1" stop-color="#7DE8FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="30" stdDeviation="34" flood-color="#0B1236" flood-opacity="0.42"/>
+    </filter>
+    <filter id="sparkGlow" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="imageClip">
+      <rect x="300" y="302" width="424" height="424" rx="80"/>
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed macOS-style squircle source. -->
+  <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#background)"/>
+  <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#glow)"/>
+  <path d="M155 337C205 179 351 95 510 95" fill="none" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="24" stroke-linecap="round"/>
+  <path d="M864 688C819 838 681 918 526 928" fill="none" stroke="#160D4C" stroke-opacity="0.13" stroke-width="34" stroke-linecap="round"/>
+
+  <!-- Image canvas. -->
+  <g filter="url(#shadow)">
+    <rect x="250" y="252" width="524" height="524" rx="112" fill="url(#frame)"/>
+    <rect x="276" y="278" width="472" height="472" rx="92" fill="#111C53"/>
+  </g>
+
+  <g clip-path="url(#imageClip)">
+    <rect x="300" y="302" width="424" height="424" fill="url(#sky)"/>
+    <circle cx="616" cy="409" r="55" fill="#FFF8C7"/>
+    <circle cx="616" cy="409" r="80" fill="#FFF8C7" opacity="0.18"/>
+
+    <path d="M267 690L425 480L528 604L604 516L763 710H267Z" fill="url(#mountainBack)"/>
+    <path d="M253 735L415 557L507 657L586 574L765 735H253Z" fill="url(#mountainFront)"/>
+    <path d="M300 675C395 639 476 676 545 686C610 696 662 669 724 646V737H300V675Z" fill="#171958" opacity="0.7"/>
+  </g>
+
+  <!-- Generative sparkle. -->
+  <g filter="url(#sparkGlow)" fill="url(#spark)">
+    <path d="M748 142C758 205 784 232 847 242C784 252 758 279 748 342C738 279 712 252 649 242C712 232 738 205 748 142Z"/>
+    <path d="M629 278C635 316 651 332 689 338C651 344 635 360 629 398C623 360 607 344 569 338C607 332 623 316 629 278Z" opacity="0.9"/>
+    <circle cx="837" cy="343" r="14"/>
+  </g>
+
+  <!-- Subtle inner highlight for depth. -->
+  <rect x="62" y="62" width="900" height="900" rx="210" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="8"/>
+</svg>
