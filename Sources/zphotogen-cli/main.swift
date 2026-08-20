@@ -153,6 +153,13 @@ do {
         image.duration, image.width, image.height, image.channels, image.seed
     ))
     print("wrote \(options.output.path)")
+
+    // Release GPU resources explicitly and exit the same way AppKit does.
+    // ggml asserts during static destruction that every Metal resource is gone,
+    // so exiting with a live context aborts. Exercising that path here keeps the
+    // guarantee the app depends on under test.
+    RuntimeShutdown.releaseAllResources()
+    exit(0)
 } catch {
     FileHandle.standardError.write(Data("error: \(error.localizedDescription)\n".utf8))
     exit(1)

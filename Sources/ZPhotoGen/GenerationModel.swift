@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import SwiftUI
 import Combine
 import ImageIO
@@ -65,6 +66,19 @@ final class GenerationModel: ObservableObject {
         RuntimeLog.shared.start { [weak self] level, message in
             guard level != .debug else { return }
             Task { @MainActor in self?.append(log: message) }
+        }
+
+        // AppKit's terminate: calls exit() without deallocating Swift objects,
+        // so the engine's context would never be freed. ggml asserts at static
+        // destruction that every Metal resource has been released and aborts
+        // the process, which surfaces to the user as a crash on quit.
+        // Observers run synchronously, so this completes before exit.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: nil
+        ) { _ in
+            RuntimeShutdown.releaseAllResources()
         }
     }
 

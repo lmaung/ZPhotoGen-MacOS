@@ -15,10 +15,35 @@ public actor GenerationEngine {
     /// deinit. Boxing it puts the unsafety in one audited place: the pointer is
     /// only ever used from `workQueue`, and `free_sd_ctx` runs exactly once when
     /// the last reference goes.
-    private final class Context: @unchecked Sendable {
+    final class Context: @unchecked Sendable {
         let pointer: OpaquePointer
-        init(_ pointer: OpaquePointer) { self.pointer = pointer }
-        deinit { free_sd_ctx(pointer) }
+        private var freed = false
+        private let lock = NSLock()
+
+        init(_ pointer: OpaquePointer) {
+            self.pointer = pointer
+            ContextRegistry.shared.register(self)
+        }
+
+        /// Frees the underlying context exactly once, from deinit or from an
+        /// explicit shutdown, whichever happens first.
+        func release() {
+            lock.lock()
+            let alreadyFreed = freed
+            freed = true
+            lock.unlock()
+            guard !alreadyFreed else { return }
+            ContextRegistry.shared.unregister(self)
+            free_sd_ctx(pointer)
+        }
+
+        func requestCancel() {
+            lock.lock(); defer { lock.unlock() }
+            guard !freed else { return }
+            sd_cancel_generation(pointer, SD_CANCEL_ALL)
+        }
+
+        deinit { release() }
     }
 
     private var context: Context?
@@ -117,7 +142,11 @@ public actor GenerationEngine {
         let seed = settings.seed >= 0 ? settings.seed : Int64.random(in: 0...Int64(UInt32.max))
 
         ProgressRelay.shared.install(onProgress)
-        defer { ProgressRelay.shared.clear() }
+        ContextRegistry.shared.beginGeneration()
+        defer {
+            ProgressRelay.shared.clear()
+            ContextRegistry.shared.endGeneration()
+        }
 
         let started = Date()
 
@@ -255,5 +284,88 @@ extension String {
     /// alive until one call; this keeps that readable.
     func withCStringPointer<R>(_ body: (UnsafePointer<CChar>) throws -> R) rethrows -> R {
         try withCString { try body($0) }
+    }
+}
+
+
+// MARK: - Shutdown
+
+/// Tracks live contexts so they can be released deterministically at exit.
+///
+/// ggml asserts in `ggml_metal_rsets_free` that every Metal resource has been
+/// released before the process exits. AppKit's `terminate:` calls `exit()`
+/// without deallocating Swift objects, so an app that simply holds an engine
+/// never runs `free_sd_ctx` and aborts during static destruction. A command-line
+/// tool escapes this only because its engine goes out of scope first.
+final class ContextRegistry: @unchecked Sendable {
+    static let shared = ContextRegistry()
+
+    private let lock = NSLock()
+    private var contexts: [ObjectIdentifier: GenerationEngine.Context] = [:]
+    private var activeGenerations = 0
+
+    private init() {}
+
+    func register(_ context: GenerationEngine.Context) {
+        lock.lock(); defer { lock.unlock() }
+        contexts[ObjectIdentifier(context)] = context
+    }
+
+    func unregister(_ context: GenerationEngine.Context) {
+        lock.lock(); defer { lock.unlock() }
+        contexts.removeValue(forKey: ObjectIdentifier(context))
+    }
+
+    func beginGeneration() {
+        lock.lock(); defer { lock.unlock() }
+        activeGenerations += 1
+    }
+
+    func endGeneration() {
+        lock.lock(); defer { lock.unlock() }
+        activeGenerations = max(0, activeGenerations - 1)
+    }
+
+    private var hasActiveGeneration: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return activeGenerations > 0
+    }
+
+    private var liveContexts: [GenerationEngine.Context] {
+        lock.lock(); defer { lock.unlock() }
+        return Array(contexts.values)
+    }
+
+    /// Cancels anything in flight and frees every live context.
+    ///
+    /// Blocking is intentional: it must finish before the process exits.
+    /// `waitLimit` bounds the wait so a wedged generation delays quitting
+    /// rather than preventing it.
+    func shutdown(waitLimit: TimeInterval) {
+        let contexts = liveContexts
+        guard !contexts.isEmpty else { return }
+
+        for context in contexts {
+            context.requestCancel()
+        }
+
+        let deadline = Date().addingTimeInterval(waitLimit)
+        while hasActiveGeneration && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+
+        for context in contexts {
+            context.release()
+        }
+    }
+}
+
+/// Releases every GPU resource the runtime holds.
+///
+/// Call this before the process exits. An AppKit application must do so
+/// explicitly, because `terminate:` bypasses deinitialisation entirely.
+public enum RuntimeShutdown {
+    public static func releaseAllResources(waitLimit: TimeInterval = 5) {
+        ContextRegistry.shared.shutdown(waitLimit: waitLimit)
     }
 }
